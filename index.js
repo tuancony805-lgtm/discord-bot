@@ -63,6 +63,20 @@ const fakeBanners = loadJson(FILES.fakeBanners);
 const trapChannels = loadJson(FILES.traps);
 const antinukeData = loadJson(FILES.antinuke);
 const whitelistData = loadJson(FILES.whitelist);
+// Owner login sessions are intentionally in-memory and expire automatically.
+// Configure OWNER_PASSWORD in Render Environment; never hardcode it in this file.
+const OWNER_PASSWORD = process.env.OWNER_PASSWORD || "";
+const OWNER_SESSION_TTL_MS = 30 * 60 * 1000;
+const ownerSessions = new Map();
+function hasOwnerSession(guildId, userId) {
+  const key = `${guildId}:${userId}`;
+  const expiresAt = ownerSessions.get(key);
+  if (!expiresAt || expiresAt <= Date.now()) {
+    ownerSessions.delete(key);
+    return false;
+  }
+  return true;
+}
 const saveOwners = () => saveJson(FILES.owners, ownersData);
 const saveFake = () => saveJson(FILES.fakeBanners, fakeBanners);
 const saveTrap = () => saveJson(FILES.traps, trapChannels);
@@ -254,7 +268,8 @@ function makeHelpText() {
     "`!settrap #kênh` — Đặt bẫy | `!removetrap #kênh` — Gỡ bẫy | `!traps` — Xem bẫy",
     "",
     "**👤 Quản lý (Owner)**",
-    "`!setowner @user` — Thêm Owner | `!removeowner @user` — Gỡ Owner | `!owners` — Danh sách",
+    "`!ownerlogin <mật_khẩu>` — Đăng nhập Owner (phiên 30 phút) | `!ownerlogout` — Đăng xuất",
+    "`!setowners @user` — Thêm Owner | `!removeowner @user` — Gỡ Owner | `!owners` — Danh sách",
     "`!mute @user` / `!unmute @user` — Timeout / gỡ timeout",
     "`!ban @user/ID` / `!unban ID` — Ban / unban",
     "",
@@ -478,6 +493,22 @@ async function startBot(token, label) {
       // Aliases retained from the original bot.
       const command = ({ "anti-nuke": "antinuke", setowners: "setowner", addowner: "setowner", removeowners: "removeowner", band: "ban", bann: "ban", unband: "unban", lockchannel: "lock", unlockchannel: "unlock" })[name] || name;
 
+      if (command === "ownerlogin") {
+        if (!owner) return message.reply("❌ Chỉ Guild Owner hoặc Owner đã được cấp mới có thể đăng nhập!");
+        if (!OWNER_PASSWORD) return message.reply("⚠️ Bot chưa được cấu hình OWNER_PASSWORD trong Render Environment.");
+        const supplied = args.join(" ");
+        // Delete the command message so the password is not left visible in channel history.
+        await message.delete().catch(() => {});
+        if (!supplied) return message.channel.send(`Dùng: \`${PREFIX}ownerlogin <mật_khẩu>\``);
+        if (supplied !== OWNER_PASSWORD) return message.channel.send("❌ Mật khẩu Owner không đúng!");
+        ownerSessions.set(`${message.guild.id}:${message.author.id}`, Date.now() + OWNER_SESSION_TTL_MS);
+        return message.channel.send("✅ Đăng nhập Owner thành công! Phiên đăng nhập có hiệu lực 30 phút. Bây giờ dùng `!setowners @user`.");
+      }
+      if (command === "ownerlogout") {
+        ownerSessions.delete(`${message.guild.id}:${message.author.id}`);
+        return message.reply("✅ Đã đăng xuất phiên Owner.");
+      }
+
       if (command === "help") return message.reply({ content: makeHelpText(), allowedMentions: { parse: [] } });
       if (command === "gang") return message.reply(`**🔗 Mất Chất Gang:**\n${INVITE_LINK}`);
 
@@ -607,9 +638,12 @@ async function startBot(token, label) {
       }
 
       if (command === "setowner") {
-        // Critical fix: only the actual guild owner or an existing bot Owner may add Owners.
+        // Only an existing Owner with a valid password-authenticated session can grant Owner.
         if (!owner) return message.reply("❌ Chỉ Owner hiện tại mới được thêm Owner!");
-        if (!mentionIds.length) return message.reply(`Tag người cần thêm: \`${PREFIX}setowner @user\``);
+        if (!hasOwnerSession(message.guild.id, message.author.id)) {
+          return message.reply(`🔐 Bạn cần đăng nhập trước bằng \`${PREFIX}ownerlogin <mật_khẩu>\` rồi mới dùng \`${PREFIX}setowners @user\`.`);
+        }
+        if (!mentionIds.length) return message.reply(`Tag người cần thêm: \`${PREFIX}setowners @user\``);
         ownersData[message.guild.id] = [...new Set([...(ownersData[message.guild.id] || []), ...mentionIds])];
         saveOwners(); return message.reply(`✅ Đã thêm Owner: ${mentionIds.map((id) => `<@${id}>`).join(", ")}`);
       }
