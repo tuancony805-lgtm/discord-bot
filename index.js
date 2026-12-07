@@ -1,10 +1,9 @@
 import "dotenv/config";
 import express from "express";
 import fs from "fs";
-import { ActivityType, Client, ContainerBuilder, GatewayIntentBits, MessageFlags, REST, Routes, SlashCommandBuilder, PermissionsBitField } from "discord.js";
+import { ActivityType, Client, ContainerBuilder, GatewayIntentBits, MessageFlags, REST, Routes, SlashCommandBuilder } from "discord.js";
 import { joinVoiceChannel } from "@discordjs/voice";
 
-// ---------- WEB KEEP ALIVE CHO RENDER ----------
 const app = express();
 app.get("/", (req, res) => res.send("Mat Chat Gang Bot Running - OK"));
 app.get("/ping", (req, res) => res.send("pong"));
@@ -13,7 +12,6 @@ app.listen(process.env.PORT || 10000, () => console.log(`Web server on ${process
 const PREFIX = "!";
 const INVITE_LINK = "https://discord.gg/TK2JfvWduq";
 
-// ---------- DATA ----------
 if (!fs.existsSync("./data")) fs.mkdirSync("./data");
 const OWNER_FILE = "./data/owners.json";
 const FAKE_BANNER_FILE = "./data/fakebanner.json";
@@ -33,17 +31,63 @@ function saveTrap() { fs.writeFileSync(TRAP_FILE, JSON.stringify(trapChannels, n
 function saveNuke() { fs.writeFileSync(NUKE_FILE, JSON.stringify(nukeConfig, null, 2)); }
 function getNuke(guildId) { if (!nukeConfig[guildId]) nukeConfig[guildId] = { enabled: false, punish: "ban", log: null, antiBot: true, whitelist: [], actions: {} }; return nukeConfig[guildId]; }
 
-// ---------- VOICE ----------
 class VoiceManager { constructor(g) { this.group = g; this.connections = new Map(); } getConnection(id) { return this.connections.get(id); } setConnection(id, c) { this.connections.set(id, c); } removeConnection(id) { this.connections.delete(id); } }
 function leaveVoice(voice, guildId) { const c = voice.getConnection(guildId); voice.removeConnection(guildId); if (c) try { c.destroy(); } catch {} }
 
-// ---------- SLASH COMMANDS ----------
 const avatarCmd = new SlashCommandBuilder().setName("avatar").setDescription("Xem avatar").addUserOption(o => o.setName("user").setDescription("user").setRequired(false));
 const bannerCmd = new SlashCommandBuilder().setName("banner").setDescription("Xem banner").addUserOption(o => o.setName("user").setDescription("user").setRequired(false));
 const helpCmd = new SlashCommandBuilder().setName("help").setDescription("Xem tất cả lệnh của bot Mất Chất Gang");
-const HELP_TEXT = `**🥽 MẤT CHẤT GANG BOT - FULL LỆNH** **🎙️ Voice:** \`!join\` - Bot vào voice \`!leave\` - Bot rời voice **🔒 Channel (Chỉ Owner):** \`!lock\` - Khóa kênh hiện tại \`!unlock\` - Mở khóa kênh **🍯 Honey Trap (Chỉ Owner):** \`!settrap #kênh\` - Đặt kênh bẫy, ai nhắn là kick + xóa \`!removetrap #kênh\` - Gỡ bẫy \`!traps\` - Xem list kênh bẫy **🛡️ Anti-Nuke / Anti-Raid (Chỉ Owner):** \`!antinuke\` - Xem trạng thái \`!antinuke on/off\` - Bật / tắt \`!antinuke punish ban/kick/timeout\` - Hình phạt \`!antinuke log #kênh\` - Kênh log \`!antinuke bot on/off\` - Chặn bot lạ \`!antibot on/off\` \`!whitelist add @user\` - Miễn trừ \`!whitelist remove @user\` \`!whitelist list\` **👤 Thông tin:** \`/avatar @user\` - Xem avatar \`/banner @user\` - Xem banner \`/help\` - Xem bảng này **🛠️ Quản lý (Chỉ Owner):** \`!setowner @user\` / \`!set owners @user\` - Thêm owner \`!removeowner @user\` - Gỡ owner \`!owners\` - Xem danh sách owner \`!mute @user\` - Mute 10p \`!unmute @user\` \`!ban @user\` / \`!ban ID\` / \`!band @user\` - Ban \`!unban ID\` **🤖 Bot Owner:** \`!set avatar [ảnh]\` - Đổi avatar bot \`!set banner [link]\` - Đổi banner thật \`!set banner ảo [link]\` - Đổi banner ảo (ko cần Nitro) **🔗 Gang:** \`!gang\` - Link discord Mất Chất Gang ${INVITE_LINK}`;
 
-// ---------- ANTI-NUKE LOGIC ----------
+const HELP_TEXT = `**🥽 MẤT CHẤT GANG BOT - FULL LỆNH**
+
+**🎙️ VOICE**
+\`!join\` - Bot vào voice
+\`!leave\` - Bot rời voice
+
+**🔒 CHANNEL (Chỉ Owner)**
+\`!lock\` - Khóa kênh hiện tại
+\`!unlock\` - Mở khóa kênh
+
+**🍯 HONEY TRAP (Chỉ Owner)**
+\`!settrap #kênh\` - Đặt kênh bẫy, ai nhắn là kick + xóa
+\`!removetrap #kênh\` - Gỡ bẫy
+\`!traps\` - Xem list kênh bẫy
+
+**🛡️ ANTI-NUKE / ANTI-RAID (Chỉ Owner)**
+\`!antinuke\` - Xem trạng thái
+\`!antinuke on\` - Bật Anti-Nuke
+\`!antinuke off\` - Tắt Anti-Nuke
+\`!antinuke punish ban/kick/timeout\` - Đổi hình phạt
+\`!antinuke log #kênh\` - Set kênh log
+\`!antinuke bot on/off\` - Bật / tắt chặn bot lạ
+\`!antibot on/off\` - Giống trên
+\`!whitelist add @user\` - Miễn trừ Anti-Nuke
+\`!whitelist remove @user\` - Gỡ miễn trừ
+\`!whitelist list\` - Xem list whitelist
+
+**👤 THÔNG TIN**
+\`/avatar @user\` - Xem avatar to
+\`/banner @user\` - Xem banner
+\`/help\` - Xem bảng này
+
+**🛠️ QUẢN LÝ (Chỉ Owner)**
+\`!setowner @user\` / \`!set owners @user\` - Thêm owner
+\`!removeowner @user\` - Gỡ owner
+\`!owners\` - Xem danh sách owner
+\`!mute @user\` - Mute 10 phút
+\`!unmute @user\` - Gỡ mute
+\`!ban @user\` / \`!ban ID\` / \`!band @user\` - Ban
+\`!unban ID\` - Unban
+
+**🤖 BOT OWNER**
+\`!set avatar\` + gửi ảnh - Đổi avatar bot
+\`!set banner [link]\` - Đổi banner thật
+\`!set banner ảo [link]\` - Đổi banner ảo (không cần Nitro)
+
+**🔗 GANG**
+\`!gang\` - Link discord Mất Chất Gang
+${INVITE_LINK}`;
+
 async function handleNukeAction(client, guild, executorId, type, revertFn) {
   const cfg = getNuke(guild.id); if (!cfg.enabled) return false; if (executorId === client.user.id) return false; if (executorId === guild.ownerId) return false;
   const owners = ownersData[guild.id] || []; if (owners.includes(executorId)) return false; if (cfg.whitelist.includes(executorId)) return false;
@@ -56,11 +100,28 @@ async function handleNukeAction(client, guild, executorId, type, revertFn) {
 }
 async function getExecutor(guild, type) { try { const logs = await guild.fetchAuditLogs({ type, limit: 1 }); return logs.entries.first()?.executor?.id || null; } catch { return null; } }
 
-// ---------- START BOT ----------
 async function startBot(token, label) {
+  console.log(`>>> [${label}] Đang chạy TOKEN:`, !!token, token?.length);
   const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildModeration] });
   const voice = new VoiceManager(label);
-  client.once("ready", () => { console.log(`[${label}] Online ${client.user.tag}`); client.user.setPresence({ status: "online", activities: [{ name: "Mất Chất Gang | !gang", type: ActivityType.Watching }] }); });
+  const onReady = () => {
+    console.log(`[${label}] Online ${client.user.tag}`);
+    try { client.user.setPresence({ status: "online", activities: [{ name: "Mất Chất Gang | !gang", type: ActivityType.Watching }] }); } catch {}
+    // Đăng ký slash cho từng server bot đang ở - lên ngay lập tức, không cần đợi 1 tiếng
+    const rest = new REST().setToken(token);
+    const body = [avatarCmd.toJSON(), bannerCmd.toJSON(), helpCmd.toJSON()];
+    (async () => {
+      try { await rest.put(Routes.applicationCommands(client.user.id), { body }); console.log(`>>> [${label}] Đăng ký slash global xong`); } catch (e) { console.log(`⚠️ [${label}] Lỗi slash global:`, e.message); }
+      for (const [, g] of client.guilds.cache) {
+        try { await rest.put(Routes.applicationGuildCommands(client.user.id, g.id), { body }); console.log(`>>> [${label}] Đăng ký slash cho server ${g.name} xong`); } catch {}
+      }
+    })();
+  };
+  client.once("ready", onReady);
+  client.once("clientReady", onReady);
+  client.on("error", e => console.log(`[${label}] LỖI:`, e.message));
+  client.on("shardError", e => console.log(`[${label}] SHARD LỖI:`, e.message));
+
   client.on("ChannelCreate", async (ch) => { if (!ch.guild) return; const ex = await getExecutor(ch.guild, 10); if (ex) await handleNukeAction(client, ch.guild, ex, "tạo kênh", async () => { try { await ch.delete("Anti-Nuke revert"); } catch {} }); });
   client.on("ChannelDelete", async (ch) => { if (!ch.guild) return; const ex = await getExecutor(ch.guild, 12); if (ex) await handleNukeAction(client, ch.guild, ex, "xóa kênh", null); });
   client.on("RoleCreate", async (role) => { const ex = await getExecutor(role.guild, 30); if (ex) await handleNukeAction(client, role.guild, ex, "tạo role", async () => { try { await role.delete("Anti-Nuke revert"); } catch {} }); });
@@ -70,6 +131,7 @@ async function startBot(token, label) {
     const owners = ownersData[member.guild.id] || []; if (owners.includes(member.id) || cfg.whitelist.includes(member.id)) return;
     try { if (member.kickable) await member.kick("MCG Anti-Bot: Bot lạ"); if (cfg.log) { const ch = member.guild.channels.cache.get(cfg.log); if (ch) ch.send(`🤖 Đã kick bot lạ: ${member.user.tag}`).catch(() => {}); } } catch {}
   });
+
   client.on("messageCreate", async (message) => {
     if (message.author.bot || !message.guild) return;
     const traps = trapChannels[message.guild.id] || [];
@@ -132,15 +194,16 @@ async function startBot(token, label) {
     if (name === "join") { const vc = message.member?.voice.channel; if (!vc) return message.reply("Vào voice trước đi ní!"); leaveVoice(voice, message.guild.id); const conn = joinVoiceChannel({ channelId: vc.id, guildId: message.guild.id, adapterCreator: message.guild.voiceAdapterCreator, group: voice.group, selfDeaf: true, selfMute: false }); voice.setConnection(message.guild.id, conn); return message.reply(`Đã vào **${vc.name}**`); }
     if (name === "leave") { if (!isOwner) return message.reply("Chỉ Owner"); leaveVoice(voice, message.guild.id); return message.reply("Đã rời voice"); }
   });
+
   client.on("interactionCreate", async (i) => {
     if (!i.isChatInputCommand()) return;
-    await i.deferReply();
+    try { await i.deferReply(); } catch {}
     if (i.commandName === "help") {
       const panel = new ContainerBuilder().setAccentColor(0x00FF7F).addTextDisplayComponents(t => t.setContent(`## MẤT CHẤT GANG BOT - FULL LỆNH`)).addTextDisplayComponents(t => t.setContent(HELP_TEXT));
       return i.editReply({ components: [panel], flags: MessageFlags.IsComponentsV2 });
     }
     const targetId = i.options.getUser("user")?.id ?? i.user.id;
-    const user = await client.users.fetch(targetId, { force: true });
+    const user = await client.users.fetch(targetId, { force: true }).catch(() => i.user);
     if (i.commandName === "avatar") {
       const url = user.displayAvatarURL({ size: 1024 });
       const panel = new ContainerBuilder().setAccentColor(0x00FF7F).addTextDisplayComponents(t => t.setContent(`**Avatar ${user.tag}**`)).addMediaGalleryComponents(g => g.addItems(x => x.setURL(url)));
@@ -153,14 +216,19 @@ async function startBot(token, label) {
       return i.editReply({ components: [panel], flags: MessageFlags.IsComponentsV2 });
     }
   });
-  await client.login(token);
-  const rest = new REST().setToken(token);
-  await rest.put(Routes.applicationCommands(client.user.id), { body: [avatarCmd.toJSON(), bannerCmd.toJSON(), helpCmd.toJSON()] });
+
+  console.log(`>>> [${label}] Đang login...`);
+  try { await client.login(token); console.log(`>>> [${label}] Login gọi xong`); }
+  catch (e) { console.log(`❌ [${label}] LOGIN LỖI:`, e.message); return null; }
   return client;
 }
-const t1 = process.env.TOKEN || process.env.DISCORD_TOKEN;
+
+const t1 = process.env.TOKEN || process.env.DISCORD_TOKEN || process.env.BOT_TOKEN;
 const t2 = process.env.DISCORD_TOKEN2;
-if (!t1) throw new Error("Thiếu TOKEN");
-await startBot(t1, "MCG-1");
-if (t2) await startBot(t2, "MCG-2");
-console.log("Mat Chat Gang Bot Ready");
+console.log(">>> TOKEN t1:", !!t1, "t2:", !!t2);
+if (!t1) console.log("❌ Thiếu TOKEN");
+else {
+  try { await startBot(t1, "MCG-1"); } catch (e) { console.log("❌ startBot lỗi:", e.message); }
+  if (t2) { try { await startBot(t2, "MCG-2"); } catch (e) { console.log("❌ MCG-2 lỗi:", e.message); } }
+  console.log("Mat Chat Gang Bot Ready");
+}
