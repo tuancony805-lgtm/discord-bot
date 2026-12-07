@@ -104,10 +104,15 @@ async function startBot(token, label) {
   console.log(`>>> [${label}] Đang chạy TOKEN:`, !!token, token?.length);
   const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildModeration] });
   const voice = new VoiceManager(label);
+  client.on("debug", m => { if (m.includes("4014") || m.includes("Disallowed") || m.includes("Session")) console.log(`[${label}] DEBUG:`, m); });
+  client.on("warn", m => console.log(`[${label}] WARN:`, m));
+  client.on("error", e => console.log(`[${label}] LỖI:`, e.message));
+  client.on("shardError", e => console.log(`[${label}] SHARD LỖI:`, e.message, e.code || ""));
+  client.on("shardDisconnect", (e, id) => console.log(`[${label}] SHARD DISCONNECT:`, e?.code, e?.reason || ""));
+
   const onReady = () => {
     console.log(`[${label}] Online ${client.user.tag}`);
     try { client.user.setPresence({ status: "online", activities: [{ name: "Mất Chất Gang | !gang", type: ActivityType.Watching }] }); } catch {}
-    // Đăng ký slash cho từng server bot đang ở - lên ngay lập tức, không cần đợi 1 tiếng
     const rest = new REST().setToken(token);
     const body = [avatarCmd.toJSON(), bannerCmd.toJSON(), helpCmd.toJSON()];
     (async () => {
@@ -119,8 +124,6 @@ async function startBot(token, label) {
   };
   client.once("ready", onReady);
   client.once("clientReady", onReady);
-  client.on("error", e => console.log(`[${label}] LỖI:`, e.message));
-  client.on("shardError", e => console.log(`[${label}] SHARD LỖI:`, e.message));
 
   client.on("ChannelCreate", async (ch) => { if (!ch.guild) return; const ex = await getExecutor(ch.guild, 10); if (ex) await handleNukeAction(client, ch.guild, ex, "tạo kênh", async () => { try { await ch.delete("Anti-Nuke revert"); } catch {} }); });
   client.on("ChannelDelete", async (ch) => { if (!ch.guild) return; const ex = await getExecutor(ch.guild, 12); if (ex) await handleNukeAction(client, ch.guild, ex, "xóa kênh", null); });
