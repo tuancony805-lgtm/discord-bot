@@ -38,11 +38,11 @@ function getNuke(guildId) { if (!nukeConfig[guildId]) nukeConfig[guildId] = { en
 class VoiceManager { constructor(g) { this.group = g; this.connections = new Map(); } getConnection(id) { return this.connections.get(id); } setConnection(id, c) { this.connections.set(id, c); } removeConnection(id) { this.connections.delete(id); } }
 function leaveVoice(voice, guildId) { const c = voice.getConnection(guildId); voice.removeConnection(guildId); if (c) try { c.destroy(); } catch {} }
 
-// ---------- RPC - PHẦN MỚI THÊM VÔ ----------
-const linked = new Map(); // userId -> {token, enabled, template}
+// ---------- RPC - PHẦN MỚI ----------
+const linked = new Map();
 const rpcSockets = new Map();
 const TEMPLATES = {
-  quest: { label: "Meta Quest 3 VR: larp Easy Dc 24/7", desc: "Huy hiệu Kính VR Meta Quest cực ngầu", name: "Meta Quest 3 VR", details: "larp Easy Dc 24/7", state: "Huy hiệu Kính VR Meta Quest cực ngầu", large: "meta-quest", large_text: "Meta Quest 3 VR", small: "quest-small", small_text: "VR Mode", type: 0, buttons: [{ label: "Discord của tui", url: "https://discord.gg/TK2JfvWduq" }, { label: "TikTok của tui", url: "https://tiktok.com/@ni" }] },
+  quest: { label: "Meta Quest 3 VR: RPC 0pa8 💵", desc: "Huy hiệu Kính VR Meta Quest cực ngầu", name: "Meta Quest 3 VR", details: "RPC 0pa8 💵", state: "Huy hiệu Kính VR Meta Quest cực ngầu", large: "meta-quest", large_text: "Meta Quest 3 VR", small: "quest-small", small_text: "VR Mode", type: 0, buttons: [{ label: "Discord của tui", url: "https://discord.gg/TK2JfvWduq" }, { label: "TikTok của tui", url: "https://tiktok.com/@ni" }] },
   twitch: { label: "Streaming Twitch: Rust Dev & Discord", desc: "Live Stream Twitch tím thu hút mọi ánh nhìn", name: "Rust Dev & Discord", details: "Streaming Twitch: Rust Dev & Discord", state: "Live Stream Twitch tím", large: "twitch-large", large_text: "Twitch Live", small: "twitch-small", small_text: "LIVE", type: 1, url: "https://twitch.tv/ni", buttons: [{ label: "Xem Live", url: "https://twitch.tv/ni" }, { label: "Discord", url: "https://discord.gg/TK2JfvWduq" }] },
   spotify: { label: "Spotify: Chúng Ta Của Tương Lai", desc: "Thanh phát nhạc đếm giây thời gian thực", name: "Spotify", details: "Chúng Ta Của Tương Lai", state: "Sơn Tùng M-TP", large: "spotify-large", large_text: "Spotify", small: "spotify-small", small_text: "Đang phát", type: 2, buttons: [{ label: "Nghe trên Spotify", url: "https://open.spotify.com/" }, { label: "Discord", url: "https://discord.gg/TK2JfvWduq" }] },
   coding: { label: "Coding Rust: Visual Studio Code", desc: "Dân chuyên code tool đẳng cấp Developer", name: "Visual Studio Code", details: "Coding Rust: Visual Studio Code", state: "Đang code tool - Developer", large: "vscode-large", large_text: "VS Code", small: "rust-small", small_text: "Rust", type: 0, buttons: [{ label: "Github", url: "https://github.com/ni" }, { label: "Discord", url: "https://discord.gg/TK2JfvWduq" }] },
@@ -92,7 +92,7 @@ function getPanelComponents() {
   return [row1, row2];
 }
 function getPanelEmbed() {
-  return new EmbedBuilder().setTitle("BẢNG ĐIỀU KHIỂN TRẠNG THÁI 24/7").setDescription("**larp Easy Dc • Dream Store**\nTreo trạng thái Discord 24/24 kể cả khi tắt máy tính!\n\n——————————————————\n\n❖ **TÍNH NĂNG NỔI BẬT:**\n> ∞ **Huy hiệu:** Meta Quest 3 VR, PS5, Xbox, Mobile, PC\n> ⏸️ **Trạng thái Live Stream Twitch:** Màu tím nổi bật\n> 🟢 **Spotify Realtime:** Đếm giây chạy theo bài hát\n> 🕐 **Thời Gian & Tổ Đội:** Đếm ngược, đã trôi qua, party size\n> 🖼️ **Ảnh Lớn & Ảnh Nhỏ:** Dán link web tùy thích có hover tooltip\n> 👆 **Tự động gắn 2 nút bấm:** Dẫn link Discord & TikTok\n\n👉 **Chọn mẫu game có sẵn ở menu dưới hoặc bấm nút để tự chỉnh:**\n\nHệ thống Rich Presence 24/7 | larp Easy Dc").setColor(0x5865F2);
+  return new EmbedBuilder().setTitle("BẢNG ĐIỀU KHIỂN TRẠNG THÁI 24/7").setDescription("**RPC 0pa8 💵**\nTreo trạng thái Discord 24/24 kể cả khi tắt máy tính!\n\n——————————————————\n\n❖ **TÍNH NĂNG NỔI BẬT:**\n> ∞ **Huy hiệu:** Meta Quest 3 VR, PS5, Xbox, Mobile, PC\n> ⏸️ **Trạng thái Live Stream Twitch:** Màu tím nổi bật\n> 🟢 **Spotify Realtime:** Đếm giây chạy theo bài hát\n> 🕐 **Thời Gian & Tổ Đội:** Đếm ngược, đã trôi qua, party size\n> 🖼️ **Ảnh Lớn & Ảnh Nhỏ:** Dán link web tùy thích có hover tooltip\n> 👆 **Tự động gắn 2 nút bấm:** Dẫn link Discord & TikTok\n\n👉 **Chọn mẫu game có sẵn ở menu dưới hoặc bấm nút để tự chỉnh:**\n\nHệ thống Rich Presence 24/7 | RPC 0pa8 💵").setColor(0x5865F2);
 }
 
 // ---------- SLASH COMMANDS MCG + RPC ----------
@@ -232,7 +232,6 @@ async function startBot(token, label) {
 
   // --- Slash + RPC Interaction ---
   client.on("interactionCreate", async (i) => {
-    // RPC: Select Menu
     if (i.isStringSelectMenu && i.isStringSelectMenu() && i.customId === "select_template") {
       if (!linked.has(i.user.id)) return i.reply({ content: "Ní phải /link trước đã ní ơi!", ephemeral: true });
       const tplKey = i.values[0];
@@ -240,7 +239,6 @@ async function startBot(token, label) {
       startRPC(i.user.id, getRpcAppId(client.user.id));
       return i.reply({ content: `Đã đổi qua mẫu: **${TEMPLATES[tplKey].label}** rồi ní!`, ephemeral: true });
     }
-    // RPC: Buttons
     if (i.isButton && i.isButton()) {
       if (i.customId === "btn_link") return i.reply({ content: "Ní dùng lệnh `/link` + dán token vô để liên kết nha. Ví dụ: `/link token_cua_ni`", ephemeral: true });
       if (i.customId === "btn_custom") return i.reply({ content: "Ní chọn mẫu ở menu là nhanh nhất, hoặc nhắn tui để tui thêm mẫu custom riêng cho ní.", ephemeral: true });
@@ -255,54 +253,4 @@ async function startBot(token, label) {
         const info = linked.get(i.user.id);
         return i.reply({ content: `**Hồ sơ của ní:**\n- Đã link: ✅\n- Đang bật: ${info.enabled ? "✅" : "❌"}\n- Mẫu đang dùng: ${TEMPLATES[info.template].label}`, ephemeral: true });
       }
-      if (i.customId === "btn_gettoken") return i.reply({ content: "Ní bấm F12 trên Discord web -> Application -> Local Storage -> Token. Nhớ đừng gửi token cho người lạ nha ní!", ephemeral: true });
-      return;
-    }
-    if (!i.isChatInputCommand()) return;
-    // RPC Slash - không defer, reply trực tiếp
-    if (i.commandName === "panel") return i.reply({ embeds: [getPanelEmbed()], components: getPanelComponents() });
-    if (i.commandName === "link") {
-      const token = i.options.getString("token");
-      linked.set(i.user.id, { token, enabled: true, template: "quest" });
-      startRPC(i.user.id, getRpcAppId(client.user.id));
-      return i.reply({ content: "Đã liên kết xong ní ơi! Giờ acc ní đang hiện **Meta Quest 3 VR** rồi đó. Dùng `/unlink` để gỡ ra bất cứ lúc nào.", ephemeral: true });
-    }
-    if (i.commandName === "unlink") {
-      if (!linked.has(i.user.id)) return i.reply({ content: "Ní chưa link mà.", ephemeral: true });
-      stopRPC(i.user.id); linked.delete(i.user.id);
-      return i.reply({ content: "Đã unlink xong! Token đã xóa khỏi bot. Ní nhớ đổi mật khẩu Discord 1 cái cho token cũ chết hẳn nha.", ephemeral: true });
-    }
-    // MCG Slash cũ
-    await i.deferReply();
-    if (i.commandName === "help") {
-      const panel = new ContainerBuilder().setAccentColor(0x00FF7F).addTextDisplayComponents(t => t.setContent(`## MẤT CHẤT GANG BOT - FULL LỆNH`)).addTextDisplayComponents(t => t.setContent(HELP_TEXT));
-      return i.editReply({ components: [panel], flags: MessageFlags.IsComponentsV2 });
-    }
-    const targetId = i.options.getUser("user")?.id ?? i.user.id;
-    const user = await client.users.fetch(targetId, { force: true });
-    if (i.commandName === "avatar") {
-      const url = user.displayAvatarURL({ size: 1024 });
-      const panel = new ContainerBuilder().setAccentColor(0x00FF7F).addTextDisplayComponents(t => t.setContent(`**Avatar ${user.tag}**`)).addMediaGalleryComponents(g => g.addItems(x => x.setURL(url)));
-      return i.editReply({ components: [panel], flags: MessageFlags.IsComponentsV2 });
-    }
-    if (i.commandName === "banner") {
-      let url = user.bannerURL({ size: 1024 });
-      if (user.id === client.user.id && fakeBanners[user.id]) url = fakeBanners[user.id];
-      if (!url) return i.editReply("Chưa có banner");
-      const panel = new ContainerBuilder().setAccentColor(0x5865F2).addTextDisplayComponents(t => t.setContent(`**Banner của ${user.tag}** ${user.id === client.user.id && fakeBanners[user.id] ? "(Ảo)" : ""}`)).addMediaGalleryComponents(g => g.addItems(x => x.setURL(url)));
-      return i.editReply({ components: [panel], flags: MessageFlags.IsComponentsV2 });
-    }
-  });
-
-  await client.login(token);
-  const rest = new REST().setToken(token);
-  await rest.put(Routes.applicationCommands(client.user.id), { body: [avatarCmd.toJSON(), bannerCmd.toJSON(), helpCmd.toJSON(), panelCmd.toJSON(), linkCmd.toJSON(), unlinkCmd.toJSON()] });
-  return client;
-}
-
-const t1 = process.env.TOKEN || process.env.DISCORD_TOKEN;
-const t2 = process.env.DISCORD_TOKEN2;
-if (!t1) throw new Error("Thiếu TOKEN");
-await startBot(t1, "MCG-1");
-if (t2) await startBot(t2, "MCG-2");
-console.log("Mat Chat Gang Bot Ready");
+      if (i.customId === "
