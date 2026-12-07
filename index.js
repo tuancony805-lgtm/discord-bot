@@ -104,11 +104,9 @@ async function startBot(token, label) {
   console.log(`>>> [${label}] Đang chạy TOKEN:`, !!token, token?.length);
   const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildModeration] });
   const voice = new VoiceManager(label);
-  client.on("debug", m => { if (m.includes("4014") || m.includes("Disallowed") || m.includes("Session")) console.log(`[${label}] DEBUG:`, m); });
-  client.on("warn", m => console.log(`[${label}] WARN:`, m));
   client.on("error", e => console.log(`[${label}] LỖI:`, e.message));
-  client.on("shardError", e => console.log(`[${label}] SHARD LỖI:`, e.message, e.code || ""));
-  client.on("shardDisconnect", (e, id) => console.log(`[${label}] SHARD DISCONNECT:`, e?.code, e?.reason || ""));
+  client.on("shardError", e => console.log(`[${label}] SHARD LỖI:`, e.message));
+  client.on("shardDisconnect", (e) => console.log(`[${label}] SHARD DISCONNECT:`, e?.code, e?.reason || ""));
 
   const onReady = () => {
     console.log(`[${label}] Online ${client.user.tag}`);
