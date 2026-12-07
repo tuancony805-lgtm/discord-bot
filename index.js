@@ -1,7 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import fs from "fs";
-import WebSocket from "ws";
+import { WebSocket } from "ws";
 import { ActivityType, Client, ContainerBuilder, GatewayIntentBits, MessageFlags, REST, Routes, SlashCommandBuilder, PermissionsBitField, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
 import { joinVoiceChannel } from "@discordjs/voice";
 
@@ -38,7 +38,7 @@ function getNuke(guildId) { if (!nukeConfig[guildId]) nukeConfig[guildId] = { en
 class VoiceManager { constructor(g) { this.group = g; this.connections = new Map(); } getConnection(id) { return this.connections.get(id); } setConnection(id, c) { this.connections.set(id, c); } removeConnection(id) { this.connections.delete(id); } }
 function leaveVoice(voice, guildId) { const c = voice.getConnection(guildId); voice.removeConnection(guildId); if (c) try { c.destroy(); } catch {} }
 
-// ---------- RPC - PHẦN MỚI ----------
+// ---------- RPC ----------
 const linked = new Map();
 const rpcSockets = new Map();
 const TEMPLATES = {
@@ -148,7 +148,6 @@ async function startBot(token, label) {
     try { if (member.kickable) await member.kick("MCG Anti-Bot: Bot lạ"); if (cfg.log) { const ch = member.guild.channels.cache.get(cfg.log); if (ch) ch.send(`🤖 Đã kick bot lạ: ${member.user.tag}`).catch(() => {}); } } catch {}
   });
 
-  // --- Message Commands MCG (giữ nguyên) ---
   client.on("messageCreate", async (message) => {
     if (message.author.bot || !message.guild) return;
     const traps = trapChannels[message.guild.id] || [];
@@ -218,39 +217,3 @@ async function startBot(token, label) {
       if (targetId === message.author.id) return message.reply("Không tự ban mình được ní ơi!");
       if (targetId === client.user.id) return message.reply("Không ban bot được!");
       try {
-        const member = await message.guild.members.fetch(targetId).catch(() => null);
-        if (member) { if (!member.bannable) return message.reply("❌ Bot không ban được người này! Role bot thấp hơn role người đó rồi, kéo role bot lên trên đi."); await member.ban({ reason: `Banned by ${message.author.tag}` }); }
-        else { await message.guild.bans.create(targetId, { reason: `Banned by ${message.author.tag}` }); }
-        const user = await client.users.fetch(targetId).catch(() => null);
-        return message.reply(`🔨 Đã ban **${user ? user.tag : targetId}** (ID: ${targetId})`);
-      } catch (e) { return message.reply(`❌ Lỗi ban: ${e.message}\nCheck bot có quyền Ban Members chưa ní!`); }
-    }
-    if (name === "unban") { if (!isOwner) return message.reply("Chỉ Owner"); const targetId = args[0]?.replace(/[<@!>]/g, ""); if (!targetId || !/^\d{17,19}$/.test(targetId)) return message.reply("Dùng: `!unban 123456789012345678`"); try { await message.guild.bans.remove(targetId); return message.reply(`✅ Đã unban ${targetId}`); } catch (e) { return message.reply(`Lỗi: ${e.message}`); } }
-    if (name === "join") { const vc = message.member?.voice.channel; if (!vc) return message.reply("Vào voice trước đi ní!"); leaveVoice(voice, message.guild.id); const conn = joinVoiceChannel({ channelId: vc.id, guildId: message.guild.id, adapterCreator: message.guild.voiceAdapterCreator, group: voice.group, selfDeaf: true, selfMute: false }); voice.setConnection(message.guild.id, conn); return message.reply(`Đã vào **${vc.name}**`); }
-    if (name === "leave") { if (!isOwner) return message.reply("Chỉ Owner"); leaveVoice(voice, message.guild.id); return message.reply("Đã rời voice"); }
-  });
-
-  // --- Slash + RPC Interaction ---
-  client.on("interactionCreate", async (i) => {
-    if (i.isStringSelectMenu && i.isStringSelectMenu() && i.customId === "select_template") {
-      if (!linked.has(i.user.id)) return i.reply({ content: "Ní phải /link trước đã ní ơi!", ephemeral: true });
-      const tplKey = i.values[0];
-      const info = linked.get(i.user.id); info.template = tplKey; linked.set(i.user.id, info);
-      startRPC(i.user.id, getRpcAppId(client.user.id));
-      return i.reply({ content: `Đã đổi qua mẫu: **${TEMPLATES[tplKey].label}** rồi ní!`, ephemeral: true });
-    }
-    if (i.isButton && i.isButton()) {
-      if (i.customId === "btn_link") return i.reply({ content: "Ní dùng lệnh `/link` + dán token vô để liên kết nha. Ví dụ: `/link token_cua_ni`", ephemeral: true });
-      if (i.customId === "btn_custom") return i.reply({ content: "Ní chọn mẫu ở menu là nhanh nhất, hoặc nhắn tui để tui thêm mẫu custom riêng cho ní.", ephemeral: true });
-      if (i.customId === "btn_toggle") {
-        if (!linked.has(i.user.id)) return i.reply({ content: "Ní chưa link mà.", ephemeral: true });
-        const info = linked.get(i.user.id); info.enabled = !info.enabled; linked.set(i.user.id, info);
-        if (info.enabled) { startRPC(i.user.id, getRpcAppId(client.user.id)); return i.reply({ content: "Đã BẬT 24/7 rồi ní!", ephemeral: true }); }
-        else { stopRPC(i.user.id); return i.reply({ content: "Đã TẮT 24/7 rồi ní!", ephemeral: true }); }
-      }
-      if (i.customId === "btn_profile") {
-        if (!linked.has(i.user.id)) return i.reply({ content: "Ní chưa link. Trạng thái: Chưa liên kết", ephemeral: true });
-        const info = linked.get(i.user.id);
-        return i.reply({ content: `**Hồ sơ của ní:**\n- Đã link: ✅\n- Đang bật: ${info.enabled ? "✅" : "❌"}\n- Mẫu đang dùng: ${TEMPLATES[info.template].label}`, ephemeral: true });
-      }
-      if (i.customId === "
