@@ -1,15 +1,13 @@
 {
-  "name": "mcg-bot",
+  "name": "mat-chat-gang-bot",
   "version": "1.0.0",
   "type": "module",
   "main": "index.js",
-  "scripts": {
-    "start": "node index.js"
-  },
+  "scripts": { "start": "node index.js" },
   "dependencies": {
-    "@discordjs/voice": "^0.18.0",
-    "discord.js": "^14.16.3",
+    "@discordjs/voice": "^0.17.0",
+    "discord.js": "^14.14.1",
     "dotenv": "^16.4.5",
-    "express": "^4.21.1"
+    "express": "^4.19.2"
   }
 }
