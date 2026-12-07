@@ -217,3 +217,86 @@ async function startBot(token, label) {
       if (targetId === message.author.id) return message.reply("Không tự ban mình được ní ơi!");
       if (targetId === client.user.id) return message.reply("Không ban bot được!");
       try {
+        const member = await message.guild.members.fetch(targetId).catch(() => null);
+        if (member) { if (!member.bannable) return message.reply("❌ Bot không ban được người này! Role bot thấp hơn role người đó rồi, kéo role bot lên trên đi."); await member.ban({ reason: `Banned by ${message.author.tag}` }); }
+        else { await message.guild.bans.create(targetId, { reason: `Banned by ${message.author.tag}` }); }
+        const user = await client.users.fetch(targetId).catch(() => null);
+        return message.reply(`🔨 Đã ban **${user ? user.tag : targetId}** (ID: ${targetId})`);
+      } catch (e) { return message.reply(`❌ Lỗi ban: ${e.message}\nCheck bot có quyền Ban Members chưa ní!`); }
+    }
+    if (name === "unban") { if (!isOwner) return message.reply("Chỉ Owner"); const targetId = args[0]?.replace(/[<@!>]/g, ""); if (!targetId || !/^\d{17,19}$/.test(targetId)) return message.reply("Dùng: `!unban 123456789012345678`"); try { await message.guild.bans.remove(targetId); return message.reply(`✅ Đã unban ${targetId}`); } catch (e) { return message.reply(`Lỗi: ${e.message}`); } }
+    if (name === "join") { const vc = message.member?.voice.channel; if (!vc) return message.reply("Vào voice trước đi ní!"); leaveVoice(voice, message.guild.id); const conn = joinVoiceChannel({ channelId: vc.id, guildId: message.guild.id, adapterCreator: message.guild.voiceAdapterCreator, group: voice.group, selfDeaf: true, selfMute: false }); voice.setConnection(message.guild.id, conn); return message.reply(`Đã vào **${vc.name}**`); }
+    if (name === "leave") { if (!isOwner) return message.reply("Chỉ Owner"); leaveVoice(voice, message.guild.id); return message.reply("Đã rời voice"); }
+  });
+
+  client.on("interactionCreate", async (i) => {
+    if (i.isStringSelectMenu && i.isStringSelectMenu() && i.customId === "select_template") {
+      if (!linked.has(i.user.id)) return i.reply({ content: "Ní phải /link trước đã ní ơi!", ephemeral: true });
+      const tplKey = i.values[0];
+      const info = linked.get(i.user.id); info.template = tplKey; linked.set(i.user.id, info);
+      startRPC(i.user.id, getRpcAppId(client.user.id));
+      return i.reply({ content: `Đã đổi qua mẫu: **${TEMPLATES[tplKey].label}** rồi ní!`, ephemeral: true });
+    }
+    if (i.isButton && i.isButton()) {
+      if (i.customId === "btn_link") return i.reply({ content: "Ní dùng lệnh `/link` + dán token vô để liên kết nha. Ví dụ: `/link token_cua_ni`", ephemeral: true });
+      if (i.customId === "btn_custom") return i.reply({ content: "Ní chọn mẫu ở menu là nhanh nhất, hoặc nhắn tui để tui thêm mẫu custom riêng cho ní.", ephemeral: true });
+      if (i.customId === "btn_toggle") {
+        if (!linked.has(i.user.id)) return i.reply({ content: "Ní chưa link mà.", ephemeral: true });
+        const info = linked.get(i.user.id); info.enabled = !info.enabled; linked.set(i.user.id, info);
+        if (info.enabled) { startRPC(i.user.id, getRpcAppId(client.user.id)); return i.reply({ content: "Đã BẬT 24/7 rồi ní!", ephemeral: true }); }
+        else { stopRPC(i.user.id); return i.reply({ content: "Đã TẮT 24/7 rồi ní!", ephemeral: true }); }
+      }
+      if (i.customId === "btn_profile") {
+        if (!linked.has(i.user.id)) return i.reply({ content: "Ní chưa link. Trạng thái: Chưa liên kết", ephemeral: true });
+        const info = linked.get(i.user.id);
+        return i.reply({ content: `**Hồ sơ của ní:**\n- Đã link: ✅\n- Đang bật: ${info.enabled ? "✅" : "❌"}\n- Mẫu đang dùng: ${TEMPLATES[info.template].label}`, ephemeral: true });
+      }
+      if (i.customId === "btn_gettoken") return i.reply({ content: "Ní bấm F12 trên Discord web -> Application -> Local Storage -> Token. Nhớ đừng gửi token cho người lạ nha ní!", ephemeral: true });
+      return;
+    }
+    if (!i.isChatInputCommand()) return;
+    if (i.commandName === "panel") return i.reply({ embeds: [getPanelEmbed()], components: getPanelComponents() });
+    if (i.commandName === "link") {
+      const token = i.options.getString("token");
+      linked.set(i.user.id, { token, enabled: true, template: "quest" });
+      startRPC(i.user.id, getRpcAppId(client.user.id));
+      return i.reply({ content: "Đã liên kết xong ní ơi! Giờ acc ní đang hiện **Meta Quest 3 VR** rồi đó. Dùng `/unlink` để gỡ ra bất cứ lúc nào.", ephemeral: true });
+    }
+    if (i.commandName === "unlink") {
+      if (!linked.has(i.user.id)) return i.reply({ content: "Ní chưa link mà.", ephemeral: true });
+      stopRPC(i.user.id); linked.delete(i.user.id);
+      return i.reply({ content: "Đã unlink xong! Token đã xóa khỏi bot. Ní nhớ đổi mật khẩu Discord 1 cái cho token cũ chết hẳn nha.", ephemeral: true });
+    }
+    await i.deferReply();
+    if (i.commandName === "help") {
+      const panel = new ContainerBuilder().setAccentColor(0x00FF7F).addTextDisplayComponents(t => t.setContent(`## MẤT CHẤT GANG BOT - FULL LỆNH`)).addTextDisplayComponents(t => t.setContent(HELP_TEXT));
+      return i.editReply({ components: [panel], flags: MessageFlags.IsComponentsV2 });
+    }
+    const targetId = i.options.getUser("user")?.id ?? i.user.id;
+    const user = await client.users.fetch(targetId, { force: true });
+    if (i.commandName === "avatar") {
+      const url = user.displayAvatarURL({ size: 1024 });
+      const panel = new ContainerBuilder().setAccentColor(0x00FF7F).addTextDisplayComponents(t => t.setContent(`**Avatar ${user.tag}**`)).addMediaGalleryComponents(g => g.addItems(x => x.setURL(url)));
+      return i.editReply({ components: [panel], flags: MessageFlags.IsComponentsV2 });
+    }
+    if (i.commandName === "banner") {
+      let url = user.bannerURL({ size: 1024 });
+      if (user.id === client.user.id && fakeBanners[user.id]) url = fakeBanners[user.id];
+      if (!url) return i.editReply("Chưa có banner");
+      const panel = new ContainerBuilder().setAccentColor(0x5865F2).addTextDisplayComponents(t => t.setContent(`**Banner của ${user.tag}** ${user.id === client.user.id && fakeBanners[user.id] ? "(Ảo)" : ""}`)).addMediaGalleryComponents(g => g.addItems(x => x.setURL(url)));
+      return i.editReply({ components: [panel], flags: MessageFlags.IsComponentsV2 });
+    }
+  });
+
+  await client.login(token);
+  const rest = new REST().setToken(token);
+  await rest.put(Routes.applicationCommands(client.user.id), { body: [avatarCmd.toJSON(), bannerCmd.toJSON(), helpCmd.toJSON(), panelCmd.toJSON(), linkCmd.toJSON(), unlinkCmd.toJSON()] });
+  return client;
+}
+
+const t1 = process.env.TOKEN || process.env.DISCORD_TOKEN;
+const t2 = process.env.DISCORD_TOKEN2;
+if (!t1) throw new Error("Thiếu TOKEN");
+await startBot(t1, "MCG-1");
+if (t2) await startBot(t2, "MCG-2");
+console.log("Mat Chat Gang Bot Ready");
