@@ -440,3 +440,10 @@ else {
   if (t2) { try { await startBot(t2, "MCG-2"); } catch (e) { console.log("❌ MCG-2 lỗi:", e.message); } }
   console.log("Mat Chat Gang Bot Ready");
 }
+if (name === "uptime") {
+  const up = process.uptime();
+  const h = Math.floor(up / 3600);
+  const m = Math.floor((up % 3600) / 60);
+  const s = Math.floor(up % 60);
+  return message.reply(`🟢 **Bot đang chạy ngon:** ${h} giờ ${m} phút ${s} giây\nHost: FadeHost - Không ngủ`);
+}
