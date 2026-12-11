@@ -54,13 +54,14 @@ function leaveVoice(voice, guildId) {
 const avatarCmd = new SlashCommandBuilder().setName("avatar").setDescription("Xem avatar").addUserOption(o => o.setName("user").setDescription("user").setRequired(false));
 const bannerCmd = new SlashCommandBuilder().setName("banner").setDescription("Xem banner").addUserOption(o => o.setName("user").setDescription("user").setRequired(false));
 const helpCmd = new SlashCommandBuilder().setName("help").setDescription("Xem tất cả lệnh của bot Mất Chất Gang");
+const uptimeCmd = new SlashCommandBuilder().setName("uptime").setDescription("Xem bot chạy được bao lâu rồi");
 
 const HELP_TEXT = `**🥽 MẤT CHẤT GANG BOT - FULL LỆNH**
 **🎙️ Voice:** \`!join\` - Bot vào voice \`!leave\` - Bot rời voice
 **🔒 Kênh (Chỉ Owner):** \`!lock\` - Khóa kênh hiện tại \`!unlock\` - Mở khóa kênh
 **🍯 Honey Trap (Chỉ Owner):** \`!settrap #kênh\` - Đặt kênh bẫy \`!removetrap #kênh\` - Gỡ bẫy \`!traps\` - Xem list kênh bẫy
 **🛡️ Anti-Nuke (Chỉ Owner):** \`!antinuke\` - Xem trạng thái \`!antinuke on/off\` - Bật / tắt \`!antinuke punish ban/kick/timeout\` \`!antinuke log #kênh\` \`!antinuke bot on/off\` \`!whitelist add @user\` / \`!whitelist remove @user\` / \`!whitelist list\`
-**👤 Thông tin:** \`/avatar @user\` - Xem avatar \`/banner @user\` - Xem banner \`/help\` - Xem bảng này \`!uptime\` - Xem bot chạy bao lâu rồi
+**👤 Thông tin:** \`/avatar @user\` - Xem avatar \`/banner @user\` - Xem banner \`/help\` - Xem bảng này \`/uptime\` - Xem bot chạy bao lâu rồi
 **🛠️ Quản lý (Chỉ Owner):** \`!set owners @user\` - Thêm owner \`!removeowner @user\` - Gỡ owner \`!owners\` - Xem danh sách owner \`!mute @user\` - Mute 10p \`!unmute @user\` \`!ban @user\` / \`!ban ID\` - Ban cả tag và ID \`!unban ID\`
 **🤖 Bot Owner:** \`!set avatar [ảnh]\` - Đổi avatar bot \`!set banner [link]\` - Đổi banner thật \`!set banner ảo [link]\` - Đổi banner ảo (không cần Nitro)
 **🔗 Gang:** \`!gang\` - Link discord Mất Chất Gang ${INVITE_LINK}`;
@@ -344,6 +345,13 @@ async function startBot(token, label) {
   client.on("interactionCreate", async (i) => {
     if (!i.isChatInputCommand()) return;
     await i.deferReply();
+    if (i.commandName === "uptime") {
+      const up = process.uptime();
+      const h = Math.floor(up / 3600);
+      const m = Math.floor((up % 3600) / 60);
+      const s = Math.floor(up % 60);
+      return i.editReply(`🟢 **Bot đang chạy ngon:** ${h} giờ ${m} phút ${s} giây\nHost: FadeHost - Không ngủ`);
+    }
     if (i.commandName === "help") {
       const panel = new ContainerBuilder().setAccentColor(0x00FF7F)
         .addTextDisplayComponents(t => t.setContent(`## MẤT CHẤT GANG BOT - FULL LỆNH`))
@@ -374,7 +382,7 @@ async function startBot(token, label) {
   try { await client.login(token); console.log(`>>> [${label}] Login gọi xong`); } catch (e) { console.log(`❌ [${label}] LOGIN LỖI:`, e.message); return null; }
   try {
     const rest = new REST().setToken(token);
-    await rest.put(Routes.applicationCommands(client.user.id), { body: [avatarCmd.toJSON(), bannerCmd.toJSON(), helpCmd.toJSON()] });
+    await rest.put(Routes.applicationCommands(client.user.id), { body: [avatarCmd.toJSON(), bannerCmd.toJSON(), helpCmd.toJSON(), uptimeCmd.toJSON()] });
     console.log(`>>> [${label}] Đăng ký slash xong`);
   } catch (e) { console.log(`⚠️ [${label}] Lỗi slash nhưng bot vẫn on:`, e.message); }
   return client;
