@@ -290,9 +290,16 @@ async function startBot(token,label){
         let category=tcfg.category?guild.channels.cache.get(tcfg.category):guild.channels.cache.find(c=>c.name==="🎫 TICKETS"&&c.type===ChannelType.GuildCategory);
         if(!category)category=await guild.channels.create({name:"🎫 TICKETS",type:ChannelType.GuildCategory}).catch(()=>null);
         const allow=[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory,PermissionFlagsBits.AttachFiles];
-        const overwrites=[{id:guild.id,deny:[PermissionFlagsBits.ViewChannel]}];
-        for(const id of [...new Set([i.user.id,...ownerIds])])overwrites.push({id,allow});
-        for(const roleId of tcfg.supportRoles)overwrites.push({id:roleId,allow});
+        const overwrites=[{id:guild.id,type:0,deny:[PermissionFlagsBits.ViewChannel]}];
+        for(const id of [...new Set([i.user.id,...ownerIds])]){
+          const mem=guild.members.cache.get(id)||await guild.members.fetch(id).catch(()=>null);
+          if(mem)overwrites.push({id,type:1,allow});
+          else console.log("BỎ QUA OWNER KHÔNG CÓ TRONG SERVER:",id);
+        }
+        for(const roleId of tcfg.supportRoles){
+          if(guild.roles.cache.has(roleId))overwrites.push({id:roleId,type:0,allow});
+          else console.log("BỎ QUA ROLE HỖ TRỢ ĐÃ BỊ XÓA:",roleId);
+        }
         const channel=await guild.channels.create({name:`${type}-${i.user.username}`,type:ChannelType.GuildText,parent:category?.id,topic:`mcg-ticket-${i.user.id}-${type}`,permissionOverwrites:overwrites}).catch(e=>{console.log("LỖI TICKET:",e.message);return null});
         if(!channel)return i.reply({content:"❌ Bot thiếu quyền Manage Channels rồi! Kiểm tra role bot đi ní",flags:MessageFlags.Ephemeral});
         const embed=new EmbedBuilder().setColor(0x57f287).setTitle(`🎫 Ticket ${type}`).setDescription(`Xin chào ${i.user}!\nHãy mô tả vấn đề của bạn thật chi tiết, đội ngũ hỗ trợ sẽ tới sớm nhất.\n\n👤 Người tạo: ${i.user}\n📌 Loại: **${type}**`).setFooter({text:"Mất Chất Gang Bot • Ticket System"}).setTimestamp();
