@@ -107,7 +107,8 @@ async function getExecutor(guild,type,targetId){ try{ const logs=await guild.fet
 async function startBot(token,label){
   const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMembers,GatewayIntentBits.GuildVoiceStates,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent,GatewayIntentBits.GuildModeration]});
   const voice=new VoiceManager(label);
-  client.once("clientReady",()=>{ console.log(`[${label}] Online ${client.user.tag}`); allBotIds.add(client.user.id); try{client.user.setPresence({status:"online",activities:[{name:"Mất Chất Gang | !gang",type:ActivityType.Watching}]})}catch{} });  client.on("error",e=>console.log(`[${label}] LỖI:`,e.message));
+  client.once("clientReady",()=>{ console.log(`[${label}] Online ${client.user.tag}`); allBotIds.add(client.user.id); try{client.user.setPresence({status:"online",activities:[{name:"Mất Chất Gang | !gang",type:ActivityType.Watching}]})}catch{} });
+    client.on("error",e=>console.log(`[${label}] LỖI:`,e.message));
   client.on("channelCreate",async ch=>{if(!ch.guild)return;const ex=await getExecutor(ch.guild,AuditLogEvent.ChannelCreate,ch.id);await handleNukeAction(client,ch.guild,ex,"tạo kênh",async()=>ch.delete("Anti-Nuke revert").catch(()=>{}))});
   client.on("channelDelete",async ch=>{if(!ch.guild)return;const ex=await getExecutor(ch.guild,AuditLogEvent.ChannelDelete,ch.id);await handleNukeAction(client,ch.guild,ex,"xóa kênh",null)});
   client.on("roleCreate",async role=>{const ex=await getExecutor(role.guild,AuditLogEvent.RoleCreate,role.id);await handleNukeAction(client,role.guild,ex,"tạo role",async()=>role.delete("Anti-Nuke revert").catch(()=>{}))});
@@ -253,7 +254,8 @@ async function startBot(token,label){
     if(name==="unban"){ if(!isOwner)return message.reply("Chỉ Owner"); const targetId=args[0]?.replace(/[<@!>]/g,""); if(!targetId||!/^\d{17,19}$/.test(targetId))return message.reply("Dùng: `!unban ID`"); try{await message.guild.bans.remove(targetId);return message.reply(`✅ Đã unban ${targetId}`)}catch(e){return message.reply(`Lỗi: ${e.message}`)} }
     if(name==="join"){ const vc=message.member?.voice.channel; if(!vc)return message.reply("Vào voice trước đi ní!"); leaveVoice(voice,message.guild.id); const conn=joinVoiceChannel({channelId:vc.id,guildId:message.guild.id,adapterCreator:message.guild.voiceAdapterCreator,group:voice.group,selfDeaf:true,selfMute:false}); voice.setConnection(message.guild.id,conn); return message.reply(`Đã vào **${vc.name}**`); }
     if(name==="leave"){if(!isOwner)return message.reply("Chỉ Owner");leaveVoice(voice,message.guild.id);return message.reply("Đã rời voice")}
-  });  client.on("interactionCreate",async i=>{
+  });
+    client.on("interactionCreate",async i=>{
     if(i.isButton()&&(i.customId==="mcg_create_ticket"||i.customId==="mcg_close_ticket")){
       const guild=i.guild; if(!guild)return;
       const ownerIds=[...new Set([guild.ownerId,...(ownersData[guild.id]||[])])];
@@ -262,10 +264,11 @@ async function startBot(token,label){
         if(exist)return i.reply({content:`❌ Bạn đã có ticket rồi: ${exist}`,flags:MessageFlags.Ephemeral});
         let category=guild.channels.cache.find(c=>c.name==="🎫 TICKETS"&&c.type===ChannelType.GuildCategory);
         if(!category)category=await guild.channels.create({name:"🎫 TICKETS",type:ChannelType.GuildCategory}).catch(()=>null);
-        const overwrites=[{id:guild.id,deny:[PermissionFlagsBits.ViewChannel]},{id:i.user.id,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory,PermissionFlagsBits.AttachFiles]}];
-        for(const id of ownerIds)overwrites.push({id,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory,PermissionFlagsBits.AttachFiles]});
-        const channel=await guild.channels.create({name:`ticket-${i.user.username}`,type:ChannelType.GuildText,parent:category?.id,topic:`mcg-ticket-${i.user.id}`,permissionOverwrites:overwrites}).catch(()=>null);
-        if(!channel)return i.reply({content:"❌ Bot thiếu quyền Manage Channels rồi!",flags:MessageFlags.Ephemeral});
+        const allow=[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory,PermissionFlagsBits.AttachFiles];
+        const overwrites=[{id:guild.id,deny:[PermissionFlagsBits.ViewChannel]}];
+        for(const id of [...new Set([i.user.id,...ownerIds])])overwrites.push({id,allow});
+        const channel=await guild.channels.create({name:`ticket-${i.user.username}`,type:ChannelType.GuildText,parent:category?.id,topic:`mcg-ticket-${i.user.id}`,permissionOverwrites:overwrites}).catch(e=>{console.log("LỖI TICKET:",e.message);return null});
+        if(!channel)return i.reply({content:"❌ Bot thiếu quyền Manage Channels rồi! Kiểm tra role bot đi ní",flags:MessageFlags.Ephemeral});
         const embed=new EmbedBuilder().setColor(0x57f287).setTitle("🎫 Ticket của bạn").setDescription(`Xin chào ${i.user}!\nHãy mô tả vấn đề của bạn, Owner sẽ hỗ trợ sớm nhất.\nXong việc thì bấm **Đóng Ticket** nha.`).setFooter({text:"Mất Chất Gang Bot"}).setTimestamp();
         const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("mcg_close_ticket").setLabel("Đóng Ticket").setEmoji("🔒").setStyle(ButtonStyle.Danger));
         await channel.send({content:`${i.user} ${ownerIds.map(id=>`<@${id}>`).join(" ")}`,embeds:[embed],components:[row]});
