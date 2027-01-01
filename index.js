@@ -1,7 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import fs from "fs";
-import { ActivityType, Client, ContainerBuilder, EmbedBuilder, GatewayIntentBits, MessageFlags, REST, Routes, SlashCommandBuilder, AuditLogEvent, PermissionFlagsBits, ChannelType, ButtonBuilder, ActionRowBuilder, ButtonStyle, AttachmentBuilder } from "discord.js";
+import { ActivityType, Client, ContainerBuilder, EmbedBuilder, GatewayIntentBits, MessageFlags, REST, Routes, SlashCommandBuilder, AuditLogEvent, PermissionFlagsBits, ChannelType, ButtonBuilder, ActionRowBuilder, ButtonStyle, AttachmentBuilder, StringSelectMenuBuilder, StringSelectMenuOptionBuilder } from "discord.js";
 import { joinVoiceChannel } from "@discordjs/voice";
 const app = express();
 app.get("/", (req,res)=>res.send("Mat Chat Gang Bot Running - OK"));
@@ -21,6 +21,11 @@ const saveOwners=()=>fs.writeFileSync(OWNER_FILE,JSON.stringify(ownersData,null,
 const saveFake=()=>fs.writeFileSync(FAKE_BANNER_FILE,JSON.stringify(fakeBanners,null,2));
 const saveTrap=()=>fs.writeFileSync(TRAP_FILE,JSON.stringify(trapChannels,null,2));
 const saveNuke=()=>fs.writeFileSync(NUKE_FILE,JSON.stringify(nukeConfig,null,2));
+const TICKET_FILE="./data/ticket.json";
+let ticketConfig={};
+try{ticketConfig=JSON.parse(fs.readFileSync(TICKET_FILE,"utf8"))}catch{}
+const saveTicket=()=>fs.writeFileSync(TICKET_FILE,JSON.stringify(ticketConfig,null,2));
+function getTicket(id){ if(!ticketConfig[id]) ticketConfig[id]={log:null,supportRoles:[],category:null}; return ticketConfig[id]; }
 function getNuke(id){ if(!nukeConfig[id]) nukeConfig[id]={enabled:false,punish:"ban",log:null,antiBot:true,whitelist:[],actions:{},limit:3,window:10000}; return nukeConfig[id]; }
 const handledMessages=new Set();
 function claimMessage(id){ if(handledMessages.has(id)) return false; handledMessages.add(id); setTimeout(()=>handledMessages.delete(id),30000); return true; }
@@ -38,10 +43,17 @@ const uptimeCmd=new SlashCommandBuilder().setName("uptime").setDescription("Xem 
 const configCmd=new SlashCommandBuilder().setName("config").setDescription("Cấu hình và lưu server")
   .addSubcommand(s=>s.setName("save").setDescription("Lưu cấu hình + backup server + toàn bộ chat").addIntegerOption(o=>o.setName("limit").setDescription("Số tin tối đa mỗi kênh, mặc định 1000").setMinValue(10).setMaxValue(5000).setRequired(false)))
   .addSubcommand(s=>s.setName("view").setDescription("Xem cấu hình server"));
+const panelCmd=new SlashCommandBuilder().setName("panel").setDescription("Chỉnh ticket: log, role hỗ trợ, gửi bảng")
+  .addSubcommand(s=>s.setName("view").setDescription("Xem cấu hình ticket"))
+  .addSubcommand(s=>s.setName("send").setDescription("Gửi bảng ticket vô kênh này"))
+  .addSubcommand(s=>s.setName("log").setDescription("Set kênh log ticket").addChannelOption(o=>o.setName("channel").setDescription("Kênh log").setRequired(true)))
+  .addSubcommand(s=>s.setName("category").setDescription("Set danh mục chứa ticket").addChannelOption(o=>o.setName("channel").setDescription("Danh mục").setRequired(true)))
+  .addSubcommand(s=>s.setName("support-add").setDescription("Thêm role hỗ trợ").addRoleOption(o=>o.setName("role").setDescription("Role hỗ trợ").setRequired(true)))
+  .addSubcommand(s=>s.setName("support-remove").setDescription("Gỡ role hỗ trợ").addRoleOption(o=>o.setName("role").setDescription("Role hỗ trợ").setRequired(true)));
 const HELP_TEXT=`**🥽 MẤT CHẤT GANG BOT - FULL LỆNH**
 **🎙️ Voice:** \`!join\` \`!leave\`
 **🔒 Kênh (Owner):** \`!lock\` \`!unlock\`
-**🎫 Ticket (Owner):** \`!ticketpanel\`
+**🎫 Ticket (Owner):** \`!ticketpanel\` \`/panel send\` \`/panel view\` \`/panel log #kênh\` \`/panel category\` \`/panel support-add @role\` \`/panel support-remove @role\`
 **🍯 Honey Trap (Owner):** \`!settrap #kênh\` \`!removetrap #kênh\` \`!traps\`
 **🛡️ Anti-Nuke (Owner):** \`!antinuke on/off\` \`!antinuke punish ban/kick/timeout/strip\` \`!antinuke log #kênh\` \`!antinuke bot on/off\` \`!antinuke limit 3\` \`!whitelist add/remove @user\` \`!whitelist list\`
 **💾 Backup (Owner):** \`!backup\` \`!backup ID_SERVER\` \`!backup ID_SERVER 500\` \`!backups\` \`!restore <id>\` \`!restorechat <id>\`
@@ -52,7 +64,7 @@ const HELP_TEXT=`**🥽 MẤT CHẤT GANG BOT - FULL LỆNH**
 **🔗 Gang:** \`!gang\` ${INVITE_LINK}`;
 async function createBackup(guild){
   const data={ id:Date.now().toString(), guildId:guild.id, name:guild.name, icon:guild.iconURL({size:1024}), banner:guild.bannerURL({size:1024}), createdAt:new Date().toISOString(),
-    config:{ owners:ownersData[guild.id]||[], traps:trapChannels[guild.id]||[], antinuke:getNuke(guild.id) },
+    config:{ owners:ownersData[guild.id]||[], traps:trapChannels[guild.id]||[], antinuke:getNuke(guild.id), ticket:getTicket(guild.id) },
     roles:guild.roles.cache.filter(r=>r.id!==guild.id && !r.managed).sort((a,b)=>b.position-a.position).map(r=>({name:r.name,color:r.color,hoist:r.hoist,mentionable:r.mentionable,permissions:r.permissions.bitfield.toString(),position:r.position})),
     channels:guild.channels.cache.sort((a,b)=>a.position-b.position).map(c=>({ name:c.name,type:c.type,parent:c.parent?.name||null,position:c.position, topic:c.topic||null,nsfw:!!c.nsfw,rateLimitPerUser:c.rateLimitPerUser||0,bitrate:c.bitrate||null,userLimit:c.userLimit||0, overwrites:c.permissionOverwrites?.cache.map(o=>({id:o.id,type:o.type,allow:o.allow.bitfield.toString(),deny:o.deny.bitfield.toString(),roleName:o.type===0?guild.roles.cache.get(o.id)?.name||null:null}))||[] })),
     emojis:guild.emojis.cache.map(e=>({name:e.name,url:e.url})) };
@@ -80,7 +92,7 @@ async function createChatBackup(guild,perChannel=1000){
   return {...data,file,size:fs.statSync(file).size};
 }
 async function restoreBackup(guild,backup){
-  if(backup.config){ ownersData[guild.id]=backup.config.owners||ownersData[guild.id]||[]; trapChannels[guild.id]=backup.config.traps||[]; if(backup.config.antinuke)nukeConfig[guild.id]=backup.config.antinuke; saveOwners();saveTrap();saveNuke(); }
+  if(backup.config){ ownersData[guild.id]=backup.config.owners||ownersData[guild.id]||[]; trapChannels[guild.id]=backup.config.traps||[]; if(backup.config.antinuke)nukeConfig[guild.id]=backup.config.antinuke; if(backup.config.ticket)ticketConfig[guild.id]=backup.config.ticket; saveOwners();saveTrap();saveNuke();saveTicket(); }
   const roleMap=new Map([[guild.id,guild.roles.everyone]]);
   for(const r of [...backup.roles].reverse()){ let role=guild.roles.cache.find(x=>x.name===r.name); if(!role) role=await guild.roles.create({name:r.name,color:r.color,hoist:r.hoist,mentionable:r.mentionable,permissions:BigInt(r.permissions),reason:"MCG Restore"}).catch(()=>null); if(role) roleMap.set(r.name,role); }
   const catMap=new Map();
@@ -104,6 +116,16 @@ async function handleNukeAction(client,guild,executorId,type,revertFn,instant=fa
   cfg.actions[executorId]=[]; saveNuke(); await punishNuker(client,guild,executorId,type); return true;
 }
 async function getExecutor(guild,type,targetId){ try{ const logs=await guild.fetchAuditLogs({type,limit:5}); const entry=logs.entries.find(e=>!targetId||e.target?.id===targetId) || logs.entries.first(); if(entry && Date.now()-entry.createdTimestamp<15000) return entry.executor?.id||null; }catch{} return null; }
+function ticketPanelPayload(){
+  const embed=new EmbedBuilder().setColor(0x5865f2).setTitle("🎫 MẤT CHẤT GANG - HỖ TRỢ").setDescription("Chọn loại ticket ở menu bên dưới để tạo kênh hỗ trợ riêng.\n\n🛠️ **Hỗ Trợ** - Cần giúp đỡ chung\n🚨 **Báo Cáo** - Báo cáo thành viên phá server\n⚖️ **Khiếu Nại** - Khiếu nại mute/ban\n🤝 **Hợp Tác** - Liên hệ hợp tác, giao lưu gang\n\n⚠️ Mỗi người chỉ tạo 1 ticket, spam ticket là bị mute đó!").setFooter({text:"Mất Chất Gang Bot • Ticket System"}).setTimestamp();
+  const menu=new StringSelectMenuBuilder().setCustomId("mcg_ticket_select").setPlaceholder("🎫 Chọn loại ticket...").addOptions(
+    new StringSelectMenuOptionBuilder().setLabel("Hỗ Trợ").setValue("ho-tro").setEmoji("🛠️").setDescription("Cần giúp đỡ chung"),
+    new StringSelectMenuOptionBuilder().setLabel("Báo Cáo").setValue("bao-cao").setEmoji("🚨").setDescription("Báo cáo thành viên phá server"),
+    new StringSelectMenuOptionBuilder().setLabel("Khiếu Nại").setValue("khieu-nai").setEmoji("⚖️").setDescription("Khiếu nại mute/ban"),
+    new StringSelectMenuOptionBuilder().setLabel("Hợp Tác").setValue("hop-tac").setEmoji("🤝").setDescription("Hợp tác, giao lưu gang"),
+  );
+  return {embeds:[embed],components:[new ActionRowBuilder().addComponents(menu)]};
+}
 async function startBot(token,label){
   const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMembers,GatewayIntentBits.GuildVoiceStates,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent,GatewayIntentBits.GuildModeration]});
   const voice=new VoiceManager(label);
@@ -201,11 +223,10 @@ async function startBot(token,label){
     if(name==="lock"||name==="lockchannel"){if(!isOwner)return message.reply("❌ Chỉ Owner!");await message.channel.permissionOverwrites.edit(message.guild.roles.everyone,{SendMessages:false});return message.reply(`🔒 Đã khóa ${message.channel}`)}
     if(name==="unlock"||name==="unlockchannel"){if(!isOwner)return message.reply("❌ Chỉ Owner!");await message.channel.permissionOverwrites.edit(message.guild.roles.everyone,{SendMessages:null});return message.reply(`🔓 Đã mở khóa ${message.channel}`)}
     if(name==="config")return message.reply("⚙️ Dùng `/config save` để lưu server, `/config view` để xem cấu hình nha ní");
+    if(name==="panel")return message.reply("🎫 Dùng `/panel view`, `/panel send`, `/panel log #kênh`, `/panel support-add @role` nha bro");
     if(name==="ticketpanel"||name==="ticket"){
       if(!isOwner)return message.reply("❌ Chỉ Owner mới được tạo bảng ticket!");
-      const embed=new EmbedBuilder().setColor(0x5865f2).setTitle("🎫 HỖ TRỢ - MẤT CHẤT GANG").setDescription("Cần hỗ trợ, báo cáo, khiếu nại?\nBấm nút **Tạo Ticket** bên dưới, bot sẽ tạo kênh riêng cho bạn.\n\n⚠️ Mỗi người chỉ tạo 1 ticket, phá ticket là bị mute đó!").setFooter({text:"Mất Chất Gang Bot"});
-      const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("mcg_create_ticket").setLabel("Tạo Ticket").setEmoji("🎫").setStyle(ButtonStyle.Primary));
-      await message.channel.send({embeds:[embed],components:[row]});
+      await message.channel.send(ticketPanelPayload());
       return message.delete().catch(()=>{});
     }
     if(name==="set"){
@@ -256,34 +277,67 @@ async function startBot(token,label){
     if(name==="leave"){if(!isOwner)return message.reply("Chỉ Owner");leaveVoice(voice,message.guild.id);return message.reply("Đã rời voice")}
   });
     client.on("interactionCreate",async i=>{
-    if(i.isButton()&&(i.customId==="mcg_create_ticket"||i.customId==="mcg_close_ticket")){
+    if((i.isButton()||i.isStringSelectMenu())&&i.customId.startsWith("mcg_")){
+      if(i.message.author.id!==client.user.id)return;
       const guild=i.guild; if(!guild)return;
       const ownerIds=[...new Set([guild.ownerId,...(ownersData[guild.id]||[])])];
-      if(i.customId==="mcg_create_ticket"){
-        const exist=guild.channels.cache.find(c=>c.topic===`mcg-ticket-${i.user.id}`);
+      const isSupport=ownerIds.includes(i.user.id)||i.member.roles.cache.some(r=>getTicket(guild.id).supportRoles.includes(r.id));
+      if(i.isStringSelectMenu()&&i.customId==="mcg_ticket_select"){
+        const type=i.values[0];
+        const exist=guild.channels.cache.find(c=>c.topic?.startsWith(`mcg-ticket-${i.user.id}`));
         if(exist)return i.reply({content:`❌ Bạn đã có ticket rồi: ${exist}`,flags:MessageFlags.Ephemeral});
-        let category=guild.channels.cache.find(c=>c.name==="🎫 TICKETS"&&c.type===ChannelType.GuildCategory);
+        const tcfg=getTicket(guild.id);
+        let category=tcfg.category?guild.channels.cache.get(tcfg.category):guild.channels.cache.find(c=>c.name==="🎫 TICKETS"&&c.type===ChannelType.GuildCategory);
         if(!category)category=await guild.channels.create({name:"🎫 TICKETS",type:ChannelType.GuildCategory}).catch(()=>null);
         const allow=[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory,PermissionFlagsBits.AttachFiles];
         const overwrites=[{id:guild.id,deny:[PermissionFlagsBits.ViewChannel]}];
         for(const id of [...new Set([i.user.id,...ownerIds])])overwrites.push({id,allow});
-        const channel=await guild.channels.create({name:`ticket-${i.user.username}`,type:ChannelType.GuildText,parent:category?.id,topic:`mcg-ticket-${i.user.id}`,permissionOverwrites:overwrites}).catch(e=>{console.log("LỖI TICKET:",e.message);return null});
+        for(const roleId of tcfg.supportRoles)overwrites.push({id:roleId,allow});
+        const channel=await guild.channels.create({name:`${type}-${i.user.username}`,type:ChannelType.GuildText,parent:category?.id,topic:`mcg-ticket-${i.user.id}-${type}`,permissionOverwrites:overwrites}).catch(e=>{console.log("LỖI TICKET:",e.message);return null});
         if(!channel)return i.reply({content:"❌ Bot thiếu quyền Manage Channels rồi! Kiểm tra role bot đi ní",flags:MessageFlags.Ephemeral});
-        const embed=new EmbedBuilder().setColor(0x57f287).setTitle("🎫 Ticket của bạn").setDescription(`Xin chào ${i.user}!\nHãy mô tả vấn đề của bạn, Owner sẽ hỗ trợ sớm nhất.\nXong việc thì bấm **Đóng Ticket** nha.`).setFooter({text:"Mất Chất Gang Bot"}).setTimestamp();
-        const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("mcg_close_ticket").setLabel("Đóng Ticket").setEmoji("🔒").setStyle(ButtonStyle.Danger));
-        await channel.send({content:`${i.user} ${ownerIds.map(id=>`<@${id}>`).join(" ")}`,embeds:[embed],components:[row]});
+        const embed=new EmbedBuilder().setColor(0x57f287).setTitle(`🎫 Ticket ${type}`).setDescription(`Xin chào ${i.user}!\nHãy mô tả vấn đề của bạn thật chi tiết, đội ngũ hỗ trợ sẽ tới sớm nhất.\n\n👤 Người tạo: ${i.user}\n📌 Loại: **${type}**`).setFooter({text:"Mất Chất Gang Bot • Ticket System"}).setTimestamp();
+        const row=new ActionRowBuilder().addComponents(
+          new ButtonBuilder().setCustomId("mcg_claim_ticket").setLabel("Nhận Ticket").setEmoji("🙋").setStyle(ButtonStyle.Success),
+          new ButtonBuilder().setCustomId("mcg_close_ticket").setLabel("Đóng Ticket").setEmoji("🔒").setStyle(ButtonStyle.Danger),
+        );
+        await channel.send({content:`${i.user} ${ownerIds.map(id=>`<@${id}>`).join(" ")} ${tcfg.supportRoles.map(id=>`<@&${id}>`).join(" ")}`,embeds:[embed],components:[row]});
         return i.reply({content:`✅ Đã tạo ticket: ${channel}`,flags:MessageFlags.Ephemeral});
       }
-      if(i.customId==="mcg_close_ticket"){
-        const creatorId=i.channel.topic?.replace("mcg-ticket-","");
-        if(i.user.id!==creatorId&&!ownerIds.includes(i.user.id))return i.reply({content:"❌ Chỉ Owner hoặc người tạo ticket mới đóng được!",flags:MessageFlags.Ephemeral});
-        await i.reply("🔒 Ticket sẽ bị xóa sau 5 giây...");
+      if(i.isButton()&&i.customId==="mcg_claim_ticket"){
+        if(!isSupport)return i.reply({content:"❌ Chỉ Owner/Role hỗ trợ mới nhận ticket được!",flags:MessageFlags.Ephemeral});
+        await i.channel.setName(`claimed-${i.channel.name}`.slice(0,100)).catch(()=>{});
+        return i.reply({embeds:[new EmbedBuilder().setColor(0x57f287).setDescription(`🙋 Ticket đã được ${i.user} nhận hỗ trợ!`)]});
+      }
+      if(i.isButton()&&i.customId==="mcg_close_ticket"){
+        const creatorId=i.channel.topic?.split("-")[2];
+        if(i.user.id!==creatorId&&!isSupport)return i.reply({content:"❌ Chỉ Owner/Role hỗ trợ hoặc người tạo ticket mới đóng được!",flags:MessageFlags.Ephemeral});
+        await i.deferReply();
+        const msgs=await i.channel.messages.fetch({limit:100}).catch(()=>null);
+        let transcript=`TRANSCRIPT ${i.channel.name}\nĐóng bởi: ${i.user.tag}\n\n`;
+        if(msgs)for(const m of [...msgs.values()].reverse())transcript+=`[${m.createdAt.toLocaleString("vi-VN")}] ${m.author.tag}: ${m.content}\n`;
+        const file=new AttachmentBuilder(Buffer.from(transcript,"utf8"),{name:`transcript-${i.channel.name}.txt`});
+        const logCh=(getTicket(guild.id).log?guild.channels.cache.get(getTicket(guild.id).log):null)||guild.channels.cache.find(c=>c.name.includes("ticket-log"));
+        if(logCh)await logCh.send({content:`🔒 Ticket **${i.channel.name}** đã đóng bởi ${i.user}`,files:[file]}).catch(()=>{});
+        const creator=await client.users.fetch(creatorId).catch(()=>null);
+        if(creator)await creator.send({content:`🔒 Ticket của bạn ở **${guild.name}** đã đóng. Đây là transcript:`,files:[file]}).catch(()=>{});
+        await i.editReply("🔒 Đã lưu transcript, ticket sẽ bị xóa sau 5 giây...");
         setTimeout(()=>i.channel.delete().catch(()=>{}),5000);
         return;
       }
     }
     if(!i.isChatInputCommand())return;
     await i.deferReply();
+    if(i.commandName==="panel"){
+      if(!i.guild)return i.editReply("❌ Chỉ dùng trong server!");
+      if(!isGuildOwner(i.guild,i.user.id))return i.editReply("❌ Chỉ Owner mới chỉnh panel được!");
+      const cfg=getTicket(i.guild.id), sub=i.options.getSubcommand();
+      if(sub==="view")return i.editReply({embeds:[new EmbedBuilder().setColor(0x5865f2).setTitle("🎫 Cấu Hình Ticket").setDescription(`📜 Kênh log: ${cfg.log?`<#${cfg.log}>`:"Chưa set, dùng /panel log"}\n📁 Danh mục: ${cfg.category?`<#${cfg.category}>`:"Tự tạo 🎫 TICKETS"}\n🙋 Role hỗ trợ: ${cfg.supportRoles.length?cfg.supportRoles.map(id=>`<@&${id}>`).join(", "):"Chưa có, dùng /panel support-add"}\n\nGửi bảng: \`/panel send\``).setFooter({text:"Mất Chất Gang Bot"})]});
+      if(sub==="log"){const ch=i.options.getChannel("channel");cfg.log=ch.id;saveTicket();return i.editReply(`✅ Kênh log ticket: ${ch}`)}
+      if(sub==="category"){const ch=i.options.getChannel("channel");if(ch.type!==ChannelType.GuildCategory)return i.editReply("❌ Chọn danh mục (category) nha bro, không phải kênh chat!");cfg.category=ch.id;saveTicket();return i.editReply(`✅ Danh mục ticket: **${ch.name}**`)}
+      if(sub==="support-add"){const role=i.options.getRole("role");if(!cfg.supportRoles.includes(role.id))cfg.supportRoles.push(role.id);saveTicket();return i.editReply(`✅ Đã thêm role hỗ trợ: ${role}\nRole này mới thấy + nhận ticket được.`)}
+      if(sub==="support-remove"){const role=i.options.getRole("role");cfg.supportRoles=cfg.supportRoles.filter(id=>id!==role.id);saveTicket();return i.editReply(`✅ Đã gỡ role hỗ trợ: ${role}`)}
+      if(sub==="send"){ await i.channel.send(ticketPanelPayload()); return i.editReply("✅ Đã gửi bảng ticket!"); }
+    }
     if(i.commandName==="config"){
       if(!i.guild)return i.editReply("❌ Lệnh này chỉ dùng trong server!");
       if(!isGuildOwner(i.guild,i.user.id))return i.editReply("❌ Chỉ Owner mới dùng được /config!");
@@ -297,7 +351,7 @@ async function startBot(token,label){
       if(sub==="save"){
         const limit=i.options.getInteger("limit")||1000;
         await i.editReply(`⏳ Đang lưu cấu hình + backup **${i.guild.name}** + chat tất cả kênh, tối đa **${limit} tin/kênh**...`);
-        saveOwners();saveTrap();saveNuke();
+        saveOwners();saveTrap();saveNuke();saveTicket();
         const b=await createBackup(i.guild);
         const chat=await createChatBackup(i.guild,limit);
         const embed=new EmbedBuilder().setColor(0x00ff7f).setTitle("⚙️ Đã Lưu Server ✅").setDescription(`Server: **${i.guild.name}**\nID Backup: \`${b.id}\`\nID Chat: \`${chat.id}\`\nRole: **${b.roles.length}** | Kênh: **${b.channels.length}**\n💬 Đã lưu **${chat.totalMessages} tin** từ **${chat.channels.length} kênh**\nKhôi phục: \`!restore ${b.id}\` rồi \`!restorechat ${chat.id}\``).setFooter({text:"Mất Chất Gang Bot"}).setTimestamp();
@@ -313,7 +367,7 @@ async function startBot(token,label){
     if(i.commandName==="banner"){ let url=user.bannerURL({size:1024}); if(user.id===client.user.id&&fakeBanners[user.id])url=fakeBanners[user.id]; if(!url)return i.editReply("Chưa có banner"); const panel=new ContainerBuilder().setAccentColor(0x5865f2).addTextDisplayComponents(t=>t.setContent(`**Banner của ${user.tag}** ${user.id===client.user.id&&fakeBanners[user.id]?"(Ảo)":""}`)).addMediaGalleryComponents(g=>g.addItems(x=>x.setURL(url))); return i.editReply({components:[panel],flags:MessageFlags.IsComponentsV2}); }
   });
   try{await client.login(token)}catch(e){console.log(`❌ [${label}] LOGIN LỖI:`,e.message);return null}
-  try{ const rest=new REST().setToken(token); await rest.put(Routes.applicationCommands(client.user.id),{body:[avatarCmd.toJSON(),bannerCmd.toJSON(),helpCmd.toJSON(),uptimeCmd.toJSON(),configCmd.toJSON()]}); }catch(e){console.log(`⚠️ [${label}] Lỗi slash:`,e.message)}
+  try{ const rest=new REST().setToken(token); await rest.put(Routes.applicationCommands(client.user.id),{body:[avatarCmd.toJSON(),bannerCmd.toJSON(),helpCmd.toJSON(),uptimeCmd.toJSON(),configCmd.toJSON(),panelCmd.toJSON()]}); }catch(e){console.log(`⚠️ [${label}] Lỗi slash:`,e.message)}
   return client;
 }
 const tokens=[
